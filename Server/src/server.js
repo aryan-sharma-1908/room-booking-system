@@ -1,0 +1,13 @@
+const dotenv = require('dotenv')
+const app = require('./app.js')
+const { connectDB } = require('./config/db.js')
+
+dotenv.config()
+const PORT = process.env.PORT || 5000
+
+connectDB()
+  .then(() => app.listen(PORT, () => console.log(`Server on port ${PORT}`)))
+  .catch((err) => {
+    console.error('DB connection failed:', err.message);
+    process.exit(1);
+  });
