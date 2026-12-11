@@ -1,10 +1,8 @@
 import { Routes, Route, Navigate, Link, useNavigate, useLocation } from 'react-router-dom'
 import AuthForm from './pages/AuthForm'
+import Rooms from './pages/Rooms'
 
 // Temporary placeholders, to be replaced by real pages
-const Login = () => <h2>Login</h2>
-const Register = () => <h2>Register</h2>
-const Rooms = () => <h2>Rooms</h2>
 const MyBookings = () => <h2>My Bookings</h2>
 
 const Protected = ({ children }) =>
