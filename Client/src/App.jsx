@@ -1,9 +1,8 @@
 import { Routes, Route, Navigate, Link, useNavigate, useLocation } from 'react-router-dom'
 import AuthForm from './pages/AuthForm'
 import Rooms from './pages/Rooms'
+import MyBookings from './pages/Bookings'
 
-// Temporary placeholders, to be replaced by real pages
-const MyBookings = () => <h2>My Bookings</h2>
 
 const Protected = ({ children }) =>
   localStorage.getItem('token') ? children : <Navigate to="/login" replace />
