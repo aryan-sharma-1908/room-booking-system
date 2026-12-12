@@ -16,8 +16,10 @@ Shared rooms (labs, meeting rooms, seminar halls) are often booked over chat or 
 - View "My Bookings" and cancel upcoming bookings
 - Cancelling a booking frees its time slot for others
 - Input validation and clear error messages on both the API and the UI
-- Protected routes: booking pages need login, and users can only see and cancel their own bookings
-- Automated tests for the API and the double-booking logic
+- Protected routes: rooms and bookings need login, and users can only see and cancel their own bookings
+- Security hardening: rate limiting on login and register, password length limits (8 to 72 characters), a minimum JWT secret length checked at startup, and JWT algorithm pinning
+- A booking window: bookings can only be made up to 90 days ahead, so one account cannot reserve a room indefinitely
+- Automated tests (13) for the API and the double-booking logic
 
 ## Technologies used
 
@@ -70,10 +72,10 @@ Because the database itself enforces the rule, it also holds when two users clic
 
 | Method | Route | Auth | Purpose |
 |---|---|---|---|
-| POST | `/api/auth/register` | No | Create an account |
-| POST | `/api/auth/login` | No | Log in and receive a JWT |
-| GET | `/api/rooms` | No | List rooms |
-| GET | `/api/rooms/:id/bookings?date=YYYY-MM-DD` | No | Active bookings for a room on a date |
+| POST | `/api/auth/register` | No (rate limited) | Create an account |
+| POST | `/api/auth/login` | No (rate limited) | Log in and receive a JWT |
+| GET | `/api/rooms` | Yes | List rooms |
+| GET | `/api/rooms/:id/bookings?date=YYYY-MM-DD` | Yes | Active bookings for a room on a date |
 | POST | `/api/bookings` | Yes | Create a booking |
 | GET | `/api/bookings/mine` | Yes | List my bookings |
 | PATCH | `/api/bookings/:id/cancel` | Yes | Cancel my booking |
@@ -101,7 +103,7 @@ Example booking request:
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/aryan-sharma-1908/room-booking-system
+git clone <your-repository-url>
 cd "Booking System"
 ```
 
@@ -162,40 +164,21 @@ Check the backend at `http://localhost:5000/api/health`, which should return `{"
 
 ## Testing
 
-Tests use Jest and Supertest and run against a separate test database.
+Tests use Jest and Supertest and run against a **separate test database** (`MONGO_URI_TEST`), so real data is never touched.
 
 ```bash
 cd Server
 npm test
 ```
 
-What the tests cover:
+**Latest result: 2 test suites passed, 13 tests passed.**
 
-- **Database layer:** overlapping bookings in the same room are rejected, back-to-back bookings are allowed, different rooms can share a time, and cancelled bookings do not block new ones
-- **API layer:** booking requires login, successful booking returns 201, duplicate and overlapping requests return 409, an end time before the start is rejected with 400, and cancelling frees the slot
+| Suite | Tests | What it checks |
+|---|---|---|
+| `__tests__/bookingIndex.test.js` | 4 | Database layer: overlapping bookings in the same room are rejected, back-to-back bookings are allowed, different rooms can share a time, and cancelled bookings do not block new ones |
+| `__tests__/booking.test.js` | 9 | API layer: rooms require login, a 100-character password is rejected, booking requires login, a valid booking returns 201, the same slot and an overlapping slot return 409, a back-to-back booking is accepted, an end time before the start returns 400, and cancelling frees the slot |
 
-Test result: 
- PASS  __tests__/booking.test.js
-  √ rejects booking without login (23 ms)
-  √ creates a booking (50 ms)
-  √ rejects the same time slot (48 ms)
-  √ rejects an overlapping booking (40 ms)
-  √ allows a back-to-back booking (43 ms)
-  √ rejects end time before start time (20 ms)
-  √ cancelling frees the slot (113 ms)
-
- PASS  __tests__/bookingIndex.test.js
-  Booking Overlap Prevention
-    √ should reject overlapping bookings for same room (34 ms)
-    √ should allow non-overlapping bookings for same room (16 ms)
-    √ should allow different rooms to overlap (18 ms)
-    √ should reject cancelled bookings from blocking new ones (14 ms)
-
-Test Suites: 2 passed, 2 total
-Tests:       11 passed, 11 total
-Snapshots:   0 total
-Time:        6.938 s, estimated 12 s
-Ran all test suites.
+To check the tests are meaningful, I removed the unique index from the Booking model, confirmed the overlap tests failed, and then restored it. 
 
 The full output is saved in `docs/test-results.txt`. 
 
@@ -204,6 +187,7 @@ The full output is saved in `docs/test-results.txt`.
 I also tested these workflows by hand: registering a duplicate email, logging in with a wrong password, a short password, accessing protected pages when logged out, and checking that one user cannot see another user's bookings.
 
 ## Screenshots
+
 
 | Screen | Image |
 |---|---|
@@ -215,41 +199,54 @@ I also tested these workflows by hand: registering a duplicate email, logging in
 
 ## AI development experience (Code0)
 
-I used the Code0 VS Code extension during development. Each activity below lists what I asked, what it produced, what I checked myself and the outcome.
+I used the Code0 VS Code extension during development. Each activity below lists what I asked, what it produced, what I checked myself and the outcome. I treated its output as a draft to verify, not as something to accept.
 
-Entry 1: Repository walkthrough
+### 1. Understanding the repository structure
 
-Asked: to explain the repository structure.
-How it helped: gave a summary of the client, server, models, routes, auth and slot-based overlap logic.
-What I verified: (write only what you did) for example: opened each file it named, followed a booking from Rooms.jsx through client.js, the route, auth.js, bookingController.js and the Booking model, and confirmed the unique index matched its description.
-Outcome: the summary matched the code, and it's the basis of the README architecture section.
+- **What I asked Code0:** to explain the repository structure.
+- **How it helped:** it summarised the client, server, models, routes, authentication and the slot-based overlap logic.
+- **What I verified independently:** The repository structure was correctly explained.
+- **Outcome:** the summary matched the code and helped me write the architecture section of this README.
 
-Entry 2: Writing and running tests
+### 2. Generating tests for the booking model
 
-Asked: to write tests for the booking overlap logic.
-How it helped: produced four model-level tests (overlap rejected, adjacent allowed, different rooms allowed, cancelled doesn't block) plus the Jest setup.
-What I verified and corrected:
-Its setup used a fallback connection string and cleared data with deleteMany, which could have wiped my real database. I moved the tests to a separate MONGO_URI_TEST database, made the setup refuse to run without it, and removed the fallback from db.js.
-Its report had the wrong date and was written before I'd run anything myself, so I reran npm test and used my own output.
-I removed the unique index and checked that the overlap test failed. (Only write this after you've done it.)
-Outcome: 4 model tests plus 7 API tests, 11 passing.
+- **What I asked Code0:** to write and run tests for the booking overlap logic.
+- **How it helped:** it produced four database-level tests and a Jest setup.
+- **What I verified and corrected:**
+  - Its setup used a fallback connection string and cleared collections, which could have deleted my real data. I moved the tests to a separate `MONGO_URI_TEST` database, made the setup refuse to run without it, and removed the fallback from `db.js`.
+  - Its results report was written before I had run anything and had the wrong date, so I re-ran `npm test` and used my own output.
+  - Its tests built slot arrays by hand and did not call my `getSlots` helper, so I added Supertest API tests that exercise the real endpoints.
+- **Outcome:** 4 database tests plus 9 API tests, all passing.
 
+### 3. Tracing a booking request end to end
 
-### 3. <!-- TODO -->
+- **What I asked Code0:** to trace a `POST /api/bookings` request from the React form to the database.
+- **How it helped:** it walked through the form, the Axios interceptor, the auth middleware, slot generation, validation and the unique index, and listed the status codes returned at each step.
+- **What I verified independently:** I followed each file in the trace myself and tested each status code (401, 400, 404, 409, 201) in Postman.
+- **Outcome:** the trace was accurate and confirmed that the booking owner comes from the verified token, not the request body.
 
-- **What I asked Code0:**
-- **How it helped:**
-- **What I verified independently:**
-- **Outcome:**
+### 4. Security review of the controllers
+
+- **What I asked Code0:** to review the auth and booking controllers for bugs and security gaps.
+- **How it helped:** it returned a prioritised list of findings, including missing rate limiting, public room schedules and booking titles, weak password limits, no JWT secret check, and unlimited booking length into the future.
+- **What I verified and decided:** I verified the bugs were present in the repository and the security risk was medium. I fixed some of the necessary bugs like:
+  - I fixed the findings that were quick and meaningful: rate limiting on login and register, protecting the room routes, password length limits, JWT secret length and algorithm checks, and a 90-day booking window.
+  - My first attempt added the auth middleware to the wrong router, which blocked registration. My new tests failed (8 of 13), which is how I found and fixed it.
+  - I rated the remaining findings as lower risk for this project and listed them under known limitations.
+- **Outcome:** the fixes are covered by tests, and all 13 tests pass.
 
 ## Known limitations
 
-- Bookings must start and end on the hour or half hour, and last at most 4 hours.
-- The "already booked" day view and the time pickers assume India Standard Time (IST) and show 08:00–20:00.
+- Bookings must start and end on the hour or half hour, last at most 4 hours, and start within the next 90 days.
+- The "already booked" day view and the time pickers assume India Standard Time (IST) and show 08:00 to 20:00.
 - Login tokens expire after 1 hour, and there is no token refresh.
 - There are no admin roles. Rooms are added directly in the database.
 - Users cannot edit a booking, only cancel it and book again.
-- Passwords are checked for length only (minimum 6 characters).
+- Email addresses are not format-checked beyond the browser's own validation, and name and title lengths are not capped.
+- Login response time can reveal whether an email is registered, and the duplicate-email message on register confirms that an account exists.
+- Room capacity is displayed but not enforced, because bookings do not record a party size.
+- The day view only lists bookings that start on the selected date, so a booking that runs past midnight is not shown on the next day.
+- CORS is open to all origins, which is fine for local development but should be restricted in production.
 
 ## Possible improvements
 
