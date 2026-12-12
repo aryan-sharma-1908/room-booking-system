@@ -108,7 +108,7 @@ Example booking request:
 ### 1. Clone the repository
 
 ```bash
-git clone <your-repository-url>
+git clone https://github.com/aryan-sharma-1908/room-booking-system
 cd "Booking System"
 ```
 
