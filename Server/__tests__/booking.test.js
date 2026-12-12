@@ -42,6 +42,15 @@ beforeAll(async () => {
   token = res.body.token;
 });
 
+test('rooms require login', async () => {
+  expect((await request(app).get('/api/rooms')).status).toBe(401)
+})
+
+test('rejects a 100-character password', async () => {
+  const res = await request(app).post('/api/auth/register')
+    .send({ name: 'Long', email: 'long@test.com', password: 'a'.repeat(100) })
+  expect(res.status).toBe(400)
+})
 
 test("rejects booking without login", async () => {
   const res = await request(app).post("/api/bookings").send({});

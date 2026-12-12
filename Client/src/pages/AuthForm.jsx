@@ -36,7 +36,7 @@ export default function AuthForm({ isRegister }) {
                 <input name="name" placeholder="Name" value={form.name} onChange={change} required />
             )}
             <input name="email" type="email" placeholder="Email" value={form.email} onChange={change} required />
-            <input name="password" type="password" placeholder="Password" value={form.password} onChange={change} required minLength={isRegister ? 6 : undefined} />
+            <input name="password" type="password" placeholder="Password" value={form.password} onChange={change} required minLength={isRegister ? 8 : undefined} />
             {error && <p style={{ color: 'crimson' }}>{error}</p>}
             <button disabled={loading}>{loading ? 'Please wait…' : isRegister ? 'Register' : 'Login'}</button>
         </form>

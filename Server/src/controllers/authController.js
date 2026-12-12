@@ -4,6 +4,9 @@ const jwt = require("jsonwebtoken");
 const dotenv = require("dotenv");
 
 dotenv.config();
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+  throw new Error('JWT_SECRET must be set and at least 32 characters');
+}
 const sign = async (user) =>
   jwt.sign({ _id: user._id }, process.env.JWT_SECRET, { expiresIn: "1h" });
 
@@ -30,10 +33,10 @@ const registerUser = async (req, res) => {
         .json({ message: "Invalid input. Please provide valid credentials." });
     }
 
-    if (password.length < 6) {
+    if (password.length < 8 || password.length > 72) {
       return res
         .status(400)
-        .json({ message: "Password must be at least 6 characters." });
+        .json({ message: "Password must be 8 to 72 characters." });
     }
 
     const existingUser = await User.findOne({ email });
