@@ -109,7 +109,7 @@ Example booking request:
 
 ```bash
 git clone https://github.com/aryan-sharma-1908/room-booking-system
-cd "Booking System"
+cd "room-booking-system"
 ```
 
 ### 2. Backend
