@@ -13,12 +13,13 @@ Shared rooms (labs, meeting rooms, seminar halls) are often booked over chat or 
 - See which times are already booked for a room on a chosen date
 - Book a room for a date and time range (30-minute steps, up to 4 hours)
 - Overlapping bookings for the same room are rejected (HTTP 409)
-- View "My Bookings" and cancel upcoming bookings
+- View "My bookings" and cancel upcoming bookings
 - Cancelling a booking frees its time slot for others
 - Input validation and clear error messages on both the API and the UI
 - Protected routes: rooms and bookings need login, and users can only see and cancel their own bookings
 - Security hardening: rate limiting on login and register, password length limits (8 to 72 characters), a minimum JWT secret length checked at startup, and JWT algorithm pinning
 - A booking window: bookings can only be made up to 90 days ahead, so one account cannot reserve a room indefinitely
+- Responsive interface built with Tailwind CSS and shadcn/ui, with clear success, error and empty states
 - Automated tests (13) for the API and the double-booking logic
 
 ## Technologies used
@@ -28,7 +29,9 @@ Shared rooms (labs, meeting rooms, seminar halls) are often booked over chat or 
 | Database | MongoDB with Mongoose |
 | Backend | Node.js, Express.js |
 | Frontend | React (Vite), React Router, Axios |
+| UI | Tailwind CSS, shadcn/ui |
 | Auth | JSON Web Tokens, bcryptjs |
+| Security | express-rate-limit |
 | Testing | Jest, Supertest |
 | AI tool | Code0 (VS Code extension) |
 
@@ -51,9 +54,11 @@ Booking System/
 ├── Client/
 │   └── src/
 │       ├── api/client.js             Axios instance that attaches the token
-│       ├── pages/                    AuthForm, Rooms, MyBookings
+│       ├── components/ui/            shadcn/ui components
+│       ├── pages/                    AuthForm, Rooms, Bookings (My bookings)
 │       ├── App.jsx                   routes, navbar, protected routes
 │       └── main.jsx
+├── docs/                             test results and screenshots
 └── README.md
 ```
 
@@ -120,10 +125,10 @@ Create `Server/.env` (see `.env.example`):
 PORT=5000
 MONGO_URI=mongodb://127.0.0.1:27017/room-booking
 MONGO_URI_TEST=mongodb://127.0.0.1:27017/room-booking-test
-JWT_SECRET=replace_with_a_long_random_string
+JWT_SECRET=replace_with_a_random_string_of_at_least_32_characters
 ```
 
-`MONGO_URI_TEST` **must be a different database** from `MONGO_URI`, because the tests delete data. Generate a secret with:
+`MONGO_URI_TEST` **must be a different database** from `MONGO_URI`, because the tests delete data. The server refuses to start if `JWT_SECRET` is shorter than 32 characters. Generate a suitable secret with:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
@@ -178,9 +183,11 @@ npm test
 | `__tests__/bookingIndex.test.js` | 4 | Database layer: overlapping bookings in the same room are rejected, back-to-back bookings are allowed, different rooms can share a time, and cancelled bookings do not block new ones |
 | `__tests__/booking.test.js` | 9 | API layer: rooms require login, a 100-character password is rejected, booking requires login, a valid booking returns 201, the same slot and an overlapping slot return 409, a back-to-back booking is accepted, an end time before the start returns 400, and cancelling frees the slot |
 
-To check the tests are meaningful, I removed the unique index from the Booking model, confirmed the overlap tests failed, and then restored it. 
+To check the tests are meaningful, I removed the unique index from the Booking model, confirmed the overlap tests failed, and then restored it.
 
-The full output is saved in `docs/test-results.txt`. 
+The full output is saved in [`docs/test-results.txt`](docs/test-results.txt).
+
+![Passing tests](docs/screenshots/tests.png)
 
 ### Manual testing
 
@@ -188,14 +195,21 @@ I also tested these workflows by hand: registering a duplicate email, logging in
 
 ## Screenshots
 
+### Login
 
-| Screen | Image |
-|---|---|
-| Login | `docs/screenshots/login.png` |
-| Rooms and booking form | `docs/screenshots/rooms.png` |
-| Overlap rejected (409) | `docs/screenshots/conflict.png` |
-| My Bookings | `docs/screenshots/my-bookings.png` |
-| Passing tests | `docs/screenshots/tests.png` |
+![Login page](docs/screenshots/login.png)
+
+### Rooms and booking form
+
+![Rooms and booking form](docs/screenshots/rooms.png)
+
+### Overlapping booking rejected (409)
+
+![Conflict message](docs/screenshots/conflict.png)
+
+### My bookings
+
+![My bookings](docs/screenshots/my-bookings.png)
 
 ## AI development experience (Code0)
 
@@ -205,7 +219,7 @@ I used the Code0 VS Code extension during development. Each activity below lists
 
 - **What I asked Code0:** to explain the repository structure.
 - **How it helped:** it summarised the client, server, models, routes, authentication and the slot-based overlap logic.
-- **What I verified independently:** The repository structure was correctly explained.
+- **What I verified independently:** I checked its explanation against the actual files, and the structure it described was correct.
 - **Outcome:** the summary matched the code and helped me write the architecture section of this README.
 
 ### 2. Generating tests for the booking model
@@ -229,11 +243,14 @@ I used the Code0 VS Code extension during development. Each activity below lists
 
 - **What I asked Code0:** to review the auth and booking controllers for bugs and security gaps.
 - **How it helped:** it returned a prioritised list of findings, including missing rate limiting, public room schedules and booking titles, weak password limits, no JWT secret check, and unlimited booking length into the future.
-- **What I verified and decided:** I verified the bugs were present in the repository and the security risk was medium. I fixed some of the necessary bugs like:
-  - I fixed the findings that were quick and meaningful: rate limiting on login and register, protecting the room routes, password length limits, JWT secret length and algorithm checks, and a 90-day booking window.
-  - My first attempt added the auth middleware to the wrong router, which blocked registration. My new tests failed (8 of 13), which is how I found and fixed it.
-  - I rated the remaining findings as lower risk for this project and listed them under known limitations.
-- **Outcome:** the fixes are covered by tests, and all 13 tests pass.
+- **What I verified and decided:** I confirmed that the issues it listed were present in my code, and I judged the overall risk to be medium for a project of this size. I fixed the findings that were quick and meaningful:
+  - rate limiting on login and register
+  - authentication on the room routes
+  - password length limits (8 to 72 characters)
+  - a JWT secret length check and algorithm pinning
+  - a 90-day booking window
+- **What went wrong along the way:** my first attempt added the auth middleware to the wrong router, which blocked registration. My new tests failed (8 of 13), which is how I found and fixed it.
+- **Outcome:** the fixes are covered by tests, and all 13 tests pass. The remaining findings were rated lower risk and are listed under known limitations.
 
 ## Known limitations
 
@@ -253,10 +270,10 @@ I used the Code0 VS Code extension during development. Each activity below lists
 - Admin screens to manage rooms
 - Editing and rescheduling bookings
 - Recurring bookings
-- Refresh tokens and rate limiting on login
+- Refresh tokens and per-account login lockout
+- Email format validation and field length limits
 - Deployment (for example Render for the API and Vercel for the client)
 
 ## Author
 
-Name: Aryan Sharma
-email: aryansharma81828@gmail.com
+Aryan Sharma
