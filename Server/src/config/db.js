@@ -1,10 +1,10 @@
 const mongoose = require('mongoose')
-const dotenv = require('dotenv')
+require('dotenv').config()
 
-dotenv.config()
-
-const connectDB = async () => {
-    await mongoose.connect(process.env.MONGO_URI)
+const connectDB = async (uri = process.env.MONGO_URI) => {
+  if (!uri) throw new Error('MONGO_URI is not set in Server/.env')
+  await mongoose.connect(uri)
+  console.log('MongoDB connected')
 }
 
 module.exports = { connectDB }
